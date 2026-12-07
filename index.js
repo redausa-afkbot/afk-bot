@@ -1,7 +1,7 @@
 const mineflayer = require('mineflayer')
 
 const HOST = process.env.MC_HOST || 'mcnb.play.hosting'
-const PORT = parseInt(process.env.MC_PORT || '25795', 10)
+const PORT = parseInt(process.env.MC_PORT || '25565', 10)
 const USERNAME = process.env.MC_USERNAME || 'AFK_Bot'
 
 function start () {
@@ -23,10 +23,9 @@ function start () {
   bot.once('spawn', () => {
     console.log('Joined', HOST + ':' + PORT, 'as', USERNAME)
     timer = setInterval(() => {
-      bot.setControlState('jump', true)
-      setTimeout(() => bot.setControlState('jump', false), 300)
-      bot.look(Math.random() * Math.PI * 2, 0, true)
-    }, 20000)
+      bot.look(Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.6, true)
+      bot.swingArm('right')
+    }, 30000)
   })
 
   let ended = false
