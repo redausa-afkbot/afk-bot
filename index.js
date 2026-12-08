@@ -43,6 +43,20 @@ function start () {
   }
   current = bot
 
+  // Servers on 1.21.2+ kick a client whose second position packet arrives
+  // without a serverbound client_tick_end in between
+  // (multiplayer.disconnect.invalid_player_movement). Real clients send
+  // tick_end every physics tick; released mineflayer versions do not, so
+  // append one after every position-bearing packet. No-op on older protocols.
+  const origWrite = bot._client.write.bind(bot._client)
+  bot._client.write = (name, packet) => {
+    const result = origWrite(name, packet)
+    if (name === 'position' || name === 'position_look' || name === 'look' || name === 'flying') {
+      try { origWrite('tick_end', {}) } catch (_) {}
+    }
+    return result
+  }
+
   let timer = null
   let ended = false
   const finish = (why) => {
@@ -53,7 +67,7 @@ function start () {
   }
 
   bot.once('spawn', () => {
-    console.log('Joined', HOST + ':' + PORT, 'as', USERNAME)
+    console.log('Joined', HOST + ':' + PORT, 'as', USERNAME, '(protocol ' + bot.version + ')')
     timer = setInterval(() => {
       try {
         bot.look(Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.6, true)
