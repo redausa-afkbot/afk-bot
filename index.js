@@ -3,6 +3,7 @@ const mineflayer = require('mineflayer')
 const HOST = process.env.MC_HOST || 'mcnb.play.hosting'
 const PORT = parseInt(process.env.MC_PORT || '25565', 10)
 const USERNAME = process.env.MC_USERNAME || 'AFK_Bot'
+const PASSWORD = process.env.MC_PASSWORD || ''
 
 let current = null
 let reconnectTimer = null
@@ -65,6 +66,47 @@ function start () {
     if (timer) clearInterval(timer)
     scheduleReconnect(why)
   }
+
+  // --- Server auth plugin -------------------------------------------------
+  // The server asks new players to run "/register <password> <password>" and
+  // returning players to run "/login <password>". React to the prompt instead
+  // of guessing, so the bot registers once and then logs in on every join.
+  let lastKind = ''
+  let lastSentAt = 0
+  let attempts = 0
+
+  const sendAuth = (kind) => {
+    if (!PASSWORD) {
+      console.log('Auth prompt seen but MC_PASSWORD is not set - cannot ' + kind)
+      return
+    }
+    const now = Date.now()
+    if (kind === lastKind && now - lastSentAt < 10000) return
+    if (attempts >= 8) {
+      console.log('Auth: giving up after ' + attempts + ' attempts')
+      return
+    }
+    lastKind = kind
+    lastSentAt = now
+    attempts++
+    console.log('Auth: sending /' + kind + ' (attempt ' + attempts + ')')
+    try {
+      bot.chat(kind === 'register' ? '/register ' + PASSWORD + ' ' + PASSWORD : '/login ' + PASSWORD)
+    } catch (e) {
+      console.log('Auth: send failed:', e && e.message)
+    }
+  }
+
+  const onServerText = (msg) => {
+    if (typeof msg !== 'string' || !msg) return
+    if (!/auth/i.test(msg)) return
+    console.log('Auth chat:', msg)
+    const lower = msg.toLowerCase()
+    if (lower.includes('/register')) sendAuth('register')
+    else if (lower.includes('/login')) sendAuth('login')
+  }
+
+  bot.on('messagestr', onServerText)
 
   bot.once('spawn', () => {
     console.log('Joined', HOST + ':' + PORT, 'as', USERNAME, '(protocol ' + bot.version + ')')
